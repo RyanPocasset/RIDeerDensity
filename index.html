@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGIKS deer density prototype</title>
+<meta name="description" content="Interactive statewide map of modeled white-tailed deer density across Rhode Island forests, prepared for the Forest Ecosystem Monitoring Cooperative (FEMC), Rhode Island, and developed by PPLT-AGIKS.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1713);--ink:light-dark(#151a17,#e7eee9);--muted:light-dark(#4f5a55,#a9b6af);--rule:light-dark(#dfe5e1,#2a362f);--band:light-dark(#17362b,#0e2219);--accent:#d9480f;--water:light-dark(#e3ecef,#0d1a20);--panel:light-dark(#f3f6f4,#16211b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.muted{color:var(--muted)}
+.scroll{overflow-x:auto}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top h1{font-size:clamp(30px,3.6vw,44px);max-width:30ch}
+.kick{margin:0 0 14px;color:#cfe3d6}
+.lede{max-width:78ch;color:#dbe9e0;margin:10px 0 0;font-size:16px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;margin-top:18px;border-top:1px solid #3d5c4f}
+.figs div{padding:14px 16px 4px 0}
+.figs b{display:block;font:600 clamp(24px,2.6vw,30px)/1.1 Fraunces,Georgia,serif}
+.figs span{color:#cfe3d6;font-size:14px}
+.lk{color:#fff;text-decoration:underline;text-underline-offset:2px}
+</style>
+<header class="band top" style="padding-block:clamp(20px,3vw,36px)"><div class="wrap">
+<p class="kick">Forest Ecosystem Monitoring Cooperative (FEMC), Rhode Island · Developed by PPLT-AGIKS · Prototype v0.1</p>
+<h1>Nearly all of Rhode Island's forest carries 6 to 12 deer per km²</h1>
+<p class="lede">That is the density class in which FIA plots across the northern US held fewer tree seedlings than plots under 5.8 deer per km², in every forest-type group except oak/hickory and oak/pine (<a class="lk" href="https://doi.org/10.1016/j.foreco.2016.10.038">Russell et al. 2017</a>). Oak–hickory covers over 60% of Rhode Island's forest land (<a class="lk" href="https://fs.usda.gov/foresthealth/docs/fhh/RI_FHH_2022.pdf">USFS Forest Health Highlights 2022</a>), so the seedling signal bears most on maple, birch and pine stands. Densities come from the URI 2025 aerial-survey model scaled to DEM's camera surveys. The model has no hunting-access term and runs low in parks and refuges.</p>
+<div class="figs">
+<div><b>96%</b><span>of estimated forest at 5.8 deer/km² or more (92–99% across the model's 80% range)</span></div>
+<div><b>9.2</b><span>deer per km² of forest, area-weighted (24 per mi²)</span></div>
+<div><b>19,100</b><span>wintering deer statewide (80% range 17,400–21,000)</span></div>
+<div><b>3–7×</b><span>full counts over the model in two unhunted areas, Colt State Park and Patience Island</span></div>
+</div>
+</div></header>
+
+<style>
+.mapsec{padding-top:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ctl label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px}
+.ctl input{width:20px;height:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+#map{height:clamp(420px,64vh,780px);border-radius:10px;background:var(--water);border:1px solid var(--rule)}
+.leaflet-container{background:var(--water);font:13px/1.4 Inter,system-ui,sans-serif}
+.px{image-rendering:pixelated}
+.legend{margin-top:10px}
+.bar{height:14px;border-radius:7px;max-width:420px}
+.ticks{display:flex;justify-content:space-between;max-width:420px;font-size:13px;color:var(--muted)}
+#read{min-height:24px;margin-top:8px;font-weight:600}
+#status{color:var(--muted);font-size:14px}
+.card{background:var(--panel);border-radius:10px;padding:18px}
+.card h3{font:600 24px/1.1 Fraunces,Georgia,serif;margin:0 0 4px}
+.card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0 0}
+.card dt{color:var(--muted)}.card dd{margin:0;font-weight:600;text-align:right}
+.flag{margin-top:12px;padding:10px 12px;border-left:4px solid var(--accent);background:var(--bg);font-size:15px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;width:22px;height:0;border-top:2px dashed var(--accent);vertical-align:middle;margin-right:6px}
+.key s{display:inline-block;width:14px;height:14px;background:#cdcdc8;vertical-align:middle;margin-right:6px;text-decoration:none}
+</style>
+<section class="band mapsec"><div class="wrap">
+<div class="ctl" role="group" aria-label="Map layer">
+<button id="b-den" aria-pressed="true">Deer density</button>
+<button id="b-unc" aria-pressed="false">Uncertainty</button>
+<label><input type="checkbox" id="c-fo"> Forest cells only</label>
+<label><input type="checkbox" id="c-fw" checked> Freeways</label>
+<span id="status">Loading map layers…</span>
+</div>
+<div class="grid">
+<div>
+<div id="map" aria-label="Map of modeled deer density in Rhode Island"></div>
+<div class="legend">
+<div id="lg-bar" class="bar"></div>
+<div id="lg-ticks" class="ticks"></div>
+<div id="lg-title" class="muted" style="font-size:14px"></div>
+<div class="key"><span><s></s>Urban core, not estimated</span><span><i></i>Town flagged by a cross-check</span></div>
+</div>
+<div id="read" aria-live="polite">Point at the map for the modeled density there.</div>
+</div>
+<aside class="card" id="card">
+<h3 id="t-name">Pick a town</h3>
+<p class="muted" id="t-sub" style="margin:0">Click a town on the map or in the table for its forest deer density, herd estimate, collisions and harvest.</p>
+<dl id="t-dl"></dl>
+<div id="t-flag"></div>
+</aside>
+</div>
+</div></section>
+
+<style>
+.wrong{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+.cols p{margin:0 0 10px}
+.cmp{margin-top:8px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.row div{height:16px;border-radius:3px}
+.mod{background:#cf9b5f}.obs{background:#3e1d0a}
+:root[data-theme=dark] .obs{background:#e6c79b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .obs{background:#e6c79b}}
+</style>
+<section class="band wrong"><div class="wrap">
+<h2>Before using it with forest plots</h2>
+<div class="cols">
+<div>
+<p><b>Hunting refuges run hot.</b> The 2025 survey fully counted three no-hunt areas. Colt State Park held 27 deer/km², seven times this model's 3.8. Patience Island held 22, three times the model's 7.3. Dutch Island held 60 before its cull, against about 4.7 from the model's single cell there. Plots in parks, refuges or unhunted conservation land will likely see more deer than mapped. Because the statewide total is fixed, the rest of the state reads slightly high.</p>
+<div class="cmp" aria-label="Full counts against model values, deer per km2">
+<div class="row"><span>Colt SP, model</span><div class="mod" style="width:14%"></div><span>3.8</span></div>
+<div class="row"><span>Colt SP, count</span><div class="obs" style="width:100%"></div><span>27</span></div>
+<div class="row"><span>Patience, model</span><div class="mod" style="width:27%"></div><span>7.3</span></div>
+<div class="row"><span>Patience, count</span><div class="obs" style="width:81%"></div><span>22</span></div>
+</div>
+</div>
+<div>
+<p><b>The browse classes are a step, not a gradient.</b> In Russell et al.'s FIA analysis, seedling counts fell between the under-5.8 class and the higher ones, but the 5.8–11.6, 11.6–17.4 and over-17.4 classes did not differ from each other. Their models explained little of the plot-to-plot variation (R² 9.2% for seedlings). Oak/hickory and oak/pine plots showed no deer-density trend at all, which the authors put down to how hard oak is to regenerate, not to an absence of browse.</p>
+<p><b>Removals outrun the estimate in two towns.</b> Bristol loses about 99 deer a year to harvest and cars, more than the 92 the model gives it. Block Island hunters take about 326 a year against a modeled 154, and its shrubland is outside the model.</p>
+</div>
+<div>
+<p><b>Collisions disagree in the East Bay.</b> Tiverton, Warren and Bristol have more road collisions than their modeled density and traffic predict, which fits deer being denser there than land cover suggests.</p>
+<p><b>Urban cores are left blank.</b> As in the URI report, cells more than 70% developed (422 km², holding 38 km² of forest) aren't estimated.</p>
+<p><b>It's land cover, not deer.</b> The pattern is forest, farmland and residential share, with no correction for deer the camera missed. The scaling to independent totals fixes the level, not the pattern.</p>
+</div>
+</div>
+</div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;vertical-align:top}
+th:first-child,td:first-child,th:last-child,td:last-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:14px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+td.fl{color:var(--accent);font-size:14px}
+</style>
+<section class="band"><div class="wrap">
+<h2>Town estimates</h2>
+<p class="muted" style="margin-top:0">Forest is NLCD 2021 forest and woody wetland in estimated cells. Deer per km² of forest is the area-weighted median; the herd estimate carries the 80% range from 1,000 model draws. Click a row to show the town on the map.</p>
+<div class="scroll"><table class="stack" id="tbl">
+<thead><tr><th>Town</th><th>Forest km²</th><th>Deer/km² in forest</th><th>Forest at ≥5.8</th><th>Deer</th><th>80% range</th><th>Cross-check</th></tr></thead>
+<tbody></tbody></table></div>
+</div></section>
+
+<style>
+.how{background:var(--panel)}
+.how ol,.how ul{margin:0;padding-left:1.2em;max-width:70ch}
+.how li{margin:6px 0}
+</style>
+<section class="band how"><div class="wrap cols">
+<div>
+<h2>How v0.1 is built</h2>
+<ol>
+<li>Pattern: the URI 2025 aerial-survey negative binomial model (agriculture 1.719, forest 1.241, residential 0.586), applied to NLCD 2021 land cover in 240-m cells.</li>
+<li>Uncertainty: 1,000 draws of those coefficients from their published standard errors.</li>
+<li>Level: each draw is scaled to a statewide total drawn between 15,944 (the aerial survey's own figure, uncorrected for missed deer) and 22,489 (the highest winter camera survey), peaking at 19,027 (the mean of four winter camera surveys, 2020–23). The 21,200 from the harvest-based reconstruction falls inside that range.</li>
+<li>Forest: NLCD 2021 deciduous, evergreen and mixed forest and woody wetland (classes 41–43 and 90). Density classes follow the FIA analysis of Russell et al. 2017: under 5.8, 5.8–11.6, 11.6–17.4 and over 17.4 deer/km².</li>
+<li>Cross-checks: reported road collisions (2022–23) against a town traffic model, harvest plus collisions against each town's estimate, and the survey's full counts against the model.</li>
+</ol>
+</div>
+<div>
+<h2>What v0.2 needs</h2>
+<ul>
+<li>Browse observed on the ground: FIA browse-impact ratings and FEMC partner regeneration plots in Rhode Island, to test modeled density against browse actually seen.</li>
+<li>A forest-type layer that separates oak from maple, birch and pine, so browse classes follow the forest-type results.</li>
+<li>URI's image-sequence counts, to refit the pattern with a hunting-access term (parks, refuges, dwelling setbacks).</li>
+<li>DEM's trail-camera density estimates by site, as ground truth across the state.</li>
+<li>RIDOT's animal-coded crash points, for the road-segment collision test.</li>
+</ul>
+</div>
+</div></section>
+
+<style>
+footer{font-size:14px;color:var(--muted);border-top:1px solid var(--rule)}
+footer p{margin:4px 0;max-width:90ch}
+footer a{color:inherit}
+</style>
+<footer class="band"><div class="wrap">
+<p>Prepared for the Forest Ecosystem Monitoring Cooperative (FEMC), Rhode Island. Developed by PPLT-AGIKS. Deer density prototype v0.1 · 14 December 2026 · Prototype, not for regulatory use.</p>
+<p>Downloads: <a href="gis/agiks_deer_density_v01_raster.zip">density raster</a> (GeoTIFF, 240 m, median and 80% range) · <a href="gis/agiks_deer_towns_v01.zip">town estimates</a> (shapefile and CSV) · <a href="https://github.com/RyanPocasset/RIDeerDensity">methods and code</a></p>
+<p>Sources: Mayer, Carroll, Parent &amp; Gerber, 2025 Aerial Infrared Surveys (URI, for RIDEM); RIDEM deer harvest summaries 2022–23 and 2023–24; Bellier et al. 2024, Ecosphere; <a href="https://doi.org/10.1016/j.foreco.2016.10.038">Russell et al. 2017, Forest Ecology and Management</a>; <a href="https://fs.usda.gov/foresthealth/docs/fhh/RI_FHH_2022.pdf">USFS Forest Health Highlights, Rhode Island 2022</a>; NLCD 2021 (MRLC); FHWA HPMS 2024; US Census TIGER and cartographic boundaries 2023.</p>
+<p>© 2026 PPLT AGIKS. All rights reserved.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (v, d = 0) => (v == null || Number.isNaN(+v)) ? '—' : Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const MI = 2.58999;
+const DEN = {stops: [2, 4, 5.8, 8, 11.6, 15], cols: ['#f6ecdc', '#e6c79b', '#cf9b5f', '#a8672f', '#743c17', '#3e1d0a'], title: 'Deer per km², median of 1,000 draws. 5.8 and 11.6 are the FIA density-class breaks used by Russell et al. 2017.', fmt: v => v + (v === 15 ? '+' : '')};
+const UNC = {stops: [15, 25, 35, 50], cols: ['#e6eef2', '#a9c3d1', '#5b87a0', '#1f4b63'], title: 'Width of the 80% range as a share of the median', fmt: v => v + '%' + (v === 50 ? '+' : '')};
+const status = $('#status'); const total = 6; let done = 0;
+const tick = () => { done++; status.textContent = done < total ? `Loading map layers: ${done} of ${total}` : ''; };
+const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).then(j => { tick(); return j; });
+const getURL = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.blob(); }).then(b => { tick(); return URL.createObjectURL(b); });
+function legend(L_) {
+  $('#lg-bar').style.background = `linear-gradient(90deg,${L_.cols.join(',')})`;
+  $('#lg-ticks').innerHTML = L_.stops.map(s => `<span>${esc(L_.fmt(s))}</span>`).join('');
+  $('#lg-title').textContent = L_.title;
+}
+legend(DEN);
+const map = L.map('map', {zoomSnap: 0.25, minZoom: 8, maxZoom: 14});
+map.attributionControl.setPrefix(false);
+map.attributionControl.addAttribution('PPLT AGIKS for FEMC · URI aerial-survey model · RIDEM · NLCD · HPMS · Census');
+map.setView([41.7, -71.5], 9);
+Promise.all([getJSON('data/grid.json'), getURL('data/density.png'), getURL('data/density_forest.png'), getURL('data/uncertainty.png'), getJSON('data/towns.json'), getJSON('data/roads.json')])
+.then(([g, dURL, dfURL, uURL, towns, roads]) => {
+  const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const q50 = dec(g.q50), q10 = dec(g.q10), q90 = dec(g.q90), st = dec(g.status), fo = dec(g.forest);
+  const bounds = L.latLngBounds(g.bounds);
+  const den = L.imageOverlay(dURL, bounds, {className: 'px', opacity: 0.95}).addTo(map);
+  const unc = L.imageOverlay(uURL, bounds, {className: 'px', opacity: 0.95});
+  const fw = L.geoJSON(roads, {interactive: false, style: {color: '#2f3532', weight: 1.2, opacity: 0.75}}).addTo(map);
+  const base = f => f.properties.flags ? {color: '#d9480f', weight: 1.8, dashArray: '5 4', fill: true, fillOpacity: 0} : {color: '#56635e', weight: 0.8, dashArray: null, fill: true, fillOpacity: 0};
+  let sel = null;
+  const tl = L.geoJSON(towns, {style: base, onEachFeature: (f, l) => l.on('click', () => pick(f, l, false))}).addTo(map);
+  map.fitBounds(tl.getBounds(), {padding: [6, 6]});
+  const byName = {}; tl.eachLayer(l => { byName[l.feature.properties.town] = l; });
+  function pick(f, l, zoom) {
+    if (sel) sel.setStyle(base(sel.feature));
+    sel = l; l.setStyle({color: getComputedStyle(document.body).color, weight: 3, dashArray: null}); l.bringToFront();
+    if (zoom) map.fitBounds(l.getBounds(), {padding: [30, 30], maxZoom: 12});
+    const p = f.properties;
+    $('#t-name').textContent = p.town;
+    $('#t-sub').textContent = `${nf(Math.min(p.est_share, 1) * 100)}% of its land estimated`;
+    const rows = [['Forest area, km²', nf(p.forest_km2, 1)], ['Deer per km² of forest', nf(p.dens_forest_km2, 1)], ['Forest at 5.8 deer/km² or more', p.forest_ge58 == null ? '—' : nf(p.forest_ge58 * 100) + '%'],
+                  ['Late-winter deer', nf(p.deer_med)], ['80% range', `${nf(p.deer_p10)}–${nf(p.deer_p90)}`], ['Deer per km², all estimated land', nf(p.dens_km2, 1)],
+                  ['Road collisions a year', nf(p.dvc_yr, 1)], ['Harvest a year', nf(p.harv_yr, 1)]];
+    $('#t-dl').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    $('#t-flag').innerHTML = p.flags ? `<div class="flag">${esc(p.flags)}</div>` : '';
+  }
+  const feats = towns.features.slice().sort((a, b) => (b.properties.forest_km2 ?? 0) - (a.properties.forest_km2 ?? 0));
+  $('#tbl tbody').innerHTML = feats.map(f => { const p = f.properties; return `<tr data-t="${esc(p.town)}"><td>${esc(p.town)}</td><td>${esc(nf(p.forest_km2, 1))}</td><td>${esc(nf(p.dens_forest_km2, 1))}</td><td>${esc(p.forest_ge58 == null ? '—' : nf(p.forest_ge58 * 100) + '%')}</td><td>${esc(nf(p.deer_med))}</td><td>${esc(nf(p.deer_p10))}–${esc(nf(p.deer_p90))}</td><td class="fl">${esc(p.flags)}</td></tr>`; }).join('');
+  $('#tbl tbody').addEventListener('click', e => { const tr = e.target.closest('tr'); if (!tr) return; const l = byName[tr.dataset.t]; if (l) { pick(l.feature, l, true); $('#map').scrollIntoView({behavior: 'smooth', block: 'center'}); } });
+  const read = $('#read'); const hint = 'Point at the map for the modeled density there.';
+  map.on('mousemove', e => {
+    const p = L.CRS.EPSG3857.project(e.latlng);
+    const c = Math.floor((p.x - g.x0) / g.res), r = Math.floor((g.y0 - p.y) / g.res);
+    if (c < 0 || r < 0 || c >= g.w || r >= g.h) { read.textContent = hint; return; }
+    const i = r * g.w + c;
+    if (st[i] === 2) { read.textContent = 'Urban core: not estimated'; return; }
+    if (q50[i] === 255) { read.textContent = hint; return; }
+    const m = q50[i] / 10, fp = fo[i] === 255 ? '' : `, ${fo[i]}% forest`;
+    read.textContent = `${nf(m, 1)} deer/km² here (80% range ${nf(q10[i] / 10, 1)}–${nf(q90[i] / 10, 1)}), ${nf(m * MI)} per mi²${fp}`;
+  });
+  map.on('mouseout', () => { read.textContent = hint; });
+  let mode = 'den';
+  const setMode = m => {
+    mode = m;
+    $('#b-den').setAttribute('aria-pressed', m === 'den'); $('#b-unc').setAttribute('aria-pressed', m === 'unc');
+    if (m === 'den') { map.removeLayer(unc); den.addTo(map); legend(DEN); } else { map.removeLayer(den); unc.addTo(map); legend(UNC); }
+    fw.bringToFront(); tl.bringToFront();
+  };
+  $('#b-den').addEventListener('click', () => setMode('den'));
+  $('#b-unc').addEventListener('click', () => setMode('unc'));
+  $('#c-fo').addEventListener('change', e => { den.setUrl(e.target.checked ? dfURL : dURL); if (mode !== 'den') setMode('den'); });
+  $('#c-fw').addEventListener('change', e => { e.target.checked ? fw.addTo(map) : map.removeLayer(fw); tl.bringToFront(); });
+})
+.catch(err => { status.textContent = 'Map layers did not load (' + err.message + ').'; });
+}
+</script>
+</body>
+</html>
